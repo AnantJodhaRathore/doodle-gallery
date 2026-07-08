@@ -4,11 +4,33 @@ import { supabase } from "./supabaseClient.js";
 const BUCKET = "drawings";
 const TABLE = "drawings";
 
+const PROMPTS = [
+  "Draw a tiny alien",
+  "Draw your dream house",
+  "Draw a happy cloud",
+  "Draw a robot pet",
+  "Draw a magical tree",
+  "Draw a sleepy dragon",
+  "Draw a pizza planet",
+  "Draw a dancing flower",
+  "Draw a cat astronaut",
+  "Draw a monster with glasses",
+  "Draw a cute ghost",
+  "Draw your favorite snack",
+];
+
+const FRAME_STYLES = ["gold", "wood", "modern", "sticker", "polaroid"];
+
 document.querySelector("#app").innerHTML = `
   <main class="page">
     <section class="draw-section">
       <h1>Doodle Gallery</h1>
       <p>Draw something, choose a tool, add a caption, and submit it to the public gallery.</p>
+
+      <div class="prompt-box">
+        <span id="promptText">Need an idea? Click the button.</span>
+        <button id="promptBtn" type="button">Give me a prompt</button>
+      </div>
 
       <canvas id="drawingCanvas" width="400" height="400"></canvas>
 
@@ -16,7 +38,13 @@ document.querySelector("#app").innerHTML = `
         <div class="tool-group">
           <span class="tool-label">Tool</span>
           <button class="tool-btn active" type="button" data-tool="pen">Pen</button>
+          <button class="tool-btn" type="button" data-tool="rainbow">Rainbow</button>
+          <button class="tool-btn" type="button" data-tool="highlighter">Highlighter</button>
           <button class="tool-btn" type="button" data-tool="spray">Spray</button>
+          <button class="tool-btn" type="button" data-tool="pixel">Pixel</button>
+          <button class="tool-btn" type="button" data-tool="stamp">Stamp</button>
+          <button class="tool-btn" type="button" data-tool="shape">Shape</button>
+          <button class="tool-btn" type="button" data-tool="fill">Fill</button>
           <button class="tool-btn" type="button" data-tool="eraser">Eraser</button>
         </div>
 
@@ -35,7 +63,7 @@ document.querySelector("#app").innerHTML = `
 
         <div class="tool-group size-group">
           <label for="brushSize" class="tool-label">Size</label>
-          <input id="brushSize" type="range" min="2" max="40" value="8" />
+          <input id="brushSize" type="range" min="2" max="50" value="8" />
           <span id="brushSizeValue">8px</span>
         </div>
       </div>
@@ -48,13 +76,8 @@ document.querySelector("#app").innerHTML = `
           placeholder="Add a caption..."
         />
 
-        <button id="submitDrawingBtn" type="button">
-          Submit Drawing
-        </button>
-
-        <button id="clearCanvasBtn" type="button">
-          Clear
-        </button>
+        <button id="submitDrawingBtn" type="button">Submit Drawing</button>
+        <button id="clearCanvasBtn" type="button">Clear</button>
       </div>
     </section>
 
@@ -73,6 +96,9 @@ const submitBtn = document.querySelector("#submitDrawingBtn");
 const clearBtn = document.querySelector("#clearCanvasBtn");
 const galleryEl = document.querySelector("#gallery");
 
+const promptText = document.querySelector("#promptText");
+const promptBtn = document.querySelector("#promptBtn");
+
 const toolButtons = document.querySelectorAll(".tool-btn");
 const colorButtons = document.querySelectorAll(".color-btn");
 const customColorInput = document.querySelector("#customColor");
@@ -83,6 +109,7 @@ let isDrawing = false;
 let currentTool = "pen";
 let currentColor = "#111827";
 let brushSize = 8;
+let rainbowHue = 0;
 
 ctx.lineCap = "round";
 ctx.lineJoin = "round";
@@ -113,27 +140,57 @@ function setActiveColor(color) {
   });
 }
 
-function drawPen(x, y) {
+function resetCanvasSettings() {
+  ctx.globalAlpha = 1;
   ctx.globalCompositeOperation = "source-over";
+  ctx.shadowBlur = 0;
+}
+
+function drawPen(x, y) {
+  resetCanvasSettings();
+
   ctx.strokeStyle = currentColor;
   ctx.lineWidth = brushSize;
-
   ctx.lineTo(x, y);
   ctx.stroke();
+}
+
+function drawRainbow(x, y) {
+  resetCanvasSettings();
+
+  ctx.strokeStyle = `hsl(${rainbowHue}, 95%, 55%)`;
+  ctx.lineWidth = brushSize;
+  ctx.lineTo(x, y);
+  ctx.stroke();
+
+  rainbowHue = (rainbowHue + 4) % 360;
+}
+
+function drawHighlighter(x, y) {
+  resetCanvasSettings();
+
+  ctx.globalAlpha = 0.28;
+  ctx.strokeStyle = currentColor;
+  ctx.lineWidth = brushSize * 2.2;
+  ctx.lineTo(x, y);
+  ctx.stroke();
+
+  resetCanvasSettings();
 }
 
 function drawEraser(x, y) {
   ctx.globalCompositeOperation = "destination-out";
-  ctx.lineWidth = brushSize * 1.5;
-
+  ctx.globalAlpha = 1;
+  ctx.lineWidth = brushSize * 1.7;
   ctx.lineTo(x, y);
   ctx.stroke();
 
-  ctx.globalCompositeOperation = "source-over";
+  resetCanvasSettings();
 }
 
 function drawSpray(x, y) {
-  ctx.globalCompositeOperation = "source-over";
+  resetCanvasSettings();
+
   ctx.fillStyle = currentColor;
 
   const density = brushSize * 2;
@@ -151,25 +208,97 @@ function drawSpray(x, y) {
   }
 }
 
+function drawPixel(x, y) {
+  resetCanvasSettings();
+
+  const size = brushSize;
+  const pixelX = Math.floor(x / size) * size;
+  const pixelY = Math.floor(y / size) * size;
+
+  ctx.fillStyle = currentColor;
+  ctx.fillRect(pixelX, pixelY, size, size);
+}
+
+function drawStar(x, y, points = 5) {
+  resetCanvasSettings();
+
+  const outerRadius = brushSize * 1.8;
+  const innerRadius = outerRadius / 2.3;
+
+  ctx.fillStyle = currentColor;
+  ctx.beginPath();
+
+  for (let i = 0; i < points * 2; i++) {
+    const radius = i % 2 === 0 ? outerRadius : innerRadius;
+    const angle = (Math.PI / points) * i - Math.PI / 2;
+    const px = x + Math.cos(angle) * radius;
+    const py = y + Math.sin(angle) * radius;
+
+    if (i === 0) {
+      ctx.moveTo(px, py);
+    } else {
+      ctx.lineTo(px, py);
+    }
+  }
+
+  ctx.closePath();
+  ctx.fill();
+}
+
+function drawShape(x, y) {
+  resetCanvasSettings();
+
+  ctx.strokeStyle = currentColor;
+  ctx.lineWidth = Math.max(3, brushSize / 3);
+
+  const size = brushSize * 2.5;
+
+  ctx.beginPath();
+
+  if (Math.random() > 0.5) {
+    ctx.arc(x, y, size / 2, 0, Math.PI * 2);
+  } else {
+    ctx.rect(x - size / 2, y - size / 2, size, size);
+  }
+
+  ctx.stroke();
+}
+
+function fillCanvasBackground(color) {
+  const oldDrawing = document.createElement("canvas");
+  oldDrawing.width = canvas.width;
+  oldDrawing.height = canvas.height;
+
+  const oldCtx = oldDrawing.getContext("2d");
+  oldCtx.drawImage(canvas, 0, 0);
+
+  resetCanvasSettings();
+
+  ctx.fillStyle = color;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(oldDrawing, 0, 0);
+}
+
 function drawAtPosition(x, y) {
-  if (currentTool === "pen") {
-    drawPen(x, y);
-  }
-
-  if (currentTool === "eraser") {
-    drawEraser(x, y);
-  }
-
-  if (currentTool === "spray") {
-    drawSpray(x, y);
-  }
+  if (currentTool === "pen") drawPen(x, y);
+  if (currentTool === "rainbow") drawRainbow(x, y);
+  if (currentTool === "highlighter") drawHighlighter(x, y);
+  if (currentTool === "eraser") drawEraser(x, y);
+  if (currentTool === "spray") drawSpray(x, y);
+  if (currentTool === "pixel") drawPixel(x, y);
+  if (currentTool === "stamp") drawStar(x, y);
+  if (currentTool === "shape") drawShape(x, y);
 }
 
 function startDrawing(event) {
-  isDrawing = true;
-
   const { x, y } = getPointerPosition(event);
 
+  if (currentTool === "fill") {
+    fillCanvasBackground(currentColor);
+    return;
+  }
+
+  isDrawing = true;
   ctx.beginPath();
   ctx.moveTo(x, y);
 
@@ -182,7 +311,6 @@ function draw(event) {
   event.preventDefault();
 
   const { x, y } = getPointerPosition(event);
-
   drawAtPosition(x, y);
 }
 
@@ -206,7 +334,6 @@ toolButtons.forEach((button) => {
 colorButtons.forEach((button) => {
   button.addEventListener("click", () => {
     setActiveColor(button.dataset.color);
-    setActiveTool("pen");
   });
 });
 
@@ -216,8 +343,6 @@ customColorInput.addEventListener("input", () => {
   colorButtons.forEach((button) => {
     button.classList.remove("active");
   });
-
-  setActiveTool("pen");
 });
 
 brushSizeInput.addEventListener("input", () => {
@@ -225,7 +350,13 @@ brushSizeInput.addEventListener("input", () => {
   brushSizeValue.textContent = `${brushSize}px`;
 });
 
+promptBtn.addEventListener("click", () => {
+  const prompt = PROMPTS[Math.floor(Math.random() * PROMPTS.length)];
+  promptText.textContent = prompt;
+});
+
 function clearCanvas() {
+  resetCanvasSettings();
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 }
 
@@ -267,30 +398,77 @@ function escapeHtml(text) {
   return div.innerHTML;
 }
 
-function addToGallery(publicUrl, caption, flagged, createdAt) {
-  const title = caption?.trim() || "Untitled";
+function getFrameStyle(seed = "") {
+  let total = 0;
 
-  const monthYear = createdAt
+  for (let i = 0; i < seed.length; i++) {
+    total += seed.charCodeAt(i);
+  }
+
+  return FRAME_STYLES[total % FRAME_STYLES.length];
+}
+
+function addToGallery(row, publicUrl) {
+  const title = row.caption?.trim() || "Untitled";
+
+  const monthYear = row.created_at
     ? new Intl.DateTimeFormat("en-US", {
         month: "short",
         year: "numeric",
-      }).format(new Date(createdAt))
+      }).format(new Date(row.created_at))
     : "";
 
-  const card = document.createElement("div");
-  card.className = "art-card";
+  const frameStyle = getFrameStyle(row.path || row.id || title);
 
-  if (flagged) {
+  const card = document.createElement("div");
+  card.className = `art-card frame-${frameStyle}`;
+
+  if (row.flagged) {
     card.classList.add("flagged");
   }
 
   card.innerHTML = `
-    <img src="${publicUrl}" alt="${escapeHtml(title)}" loading="lazy" />
+    <div class="frame-inner">
+      <img src="${publicUrl}" alt="${escapeHtml(title)}" loading="lazy" />
+    </div>
+
     <div class="placard">
       <h3>${escapeHtml(title)}</h3>
       <p>Anonymous${monthYear ? ` · ${monthYear}` : ""}</p>
+
+      <button class="like-btn" type="button" data-id="${row.id}" data-likes="${row.likes ?? 0}">
+        ❤️ <span>${row.likes ?? 0}</span>
+      </button>
     </div>
   `;
+
+  const likeBtn = card.querySelector(".like-btn");
+
+  likeBtn.addEventListener("click", async () => {
+    const currentLikes = Number(likeBtn.dataset.likes || 0);
+    const newLikes = currentLikes + 1;
+
+    likeBtn.dataset.likes = String(newLikes);
+    likeBtn.querySelector("span").textContent = String(newLikes);
+    likeBtn.disabled = true;
+
+    const { error } = await supabase
+      .from(TABLE)
+      .update({ likes: newLikes })
+      .eq("id", row.id);
+
+    if (error) {
+      console.error("Error liking drawing:", error);
+
+      likeBtn.dataset.likes = String(currentLikes);
+      likeBtn.querySelector("span").textContent = String(currentLikes);
+      likeBtn.disabled = false;
+      alert("Could not like this drawing. Check the console.");
+      return;
+    }
+
+    likeBtn.textContent = `❤️ ${newLikes}`;
+  });
 
   galleryEl.prepend(card);
 }
@@ -325,13 +503,18 @@ async function submitDrawing() {
 
     if (uploadError) throw uploadError;
 
-    const { error: insertError } = await supabase.from(TABLE).insert([
-      {
-        path,
-        caption,
-        flagged,
-      },
-    ]);
+    const { data: insertedRow, error: insertError } = await supabase
+      .from(TABLE)
+      .insert([
+        {
+          path,
+          caption,
+          flagged,
+          likes: 0,
+        },
+      ])
+      .select("id, path, caption, flagged, created_at, likes")
+      .single();
 
     if (insertError) throw insertError;
 
@@ -339,12 +522,7 @@ async function submitDrawing() {
       .from(BUCKET)
       .getPublicUrl(path);
 
-    addToGallery(
-      publicData.publicUrl,
-      caption,
-      flagged,
-      new Date().toISOString()
-    );
+    addToGallery(insertedRow, publicData.publicUrl);
 
     clearCanvas();
 
@@ -361,7 +539,7 @@ async function loadGallery(limit = 40) {
   try {
     const { data, error } = await supabase
       .from(TABLE)
-      .select("path, caption, flagged, created_at")
+      .select("id, path, caption, flagged, created_at, likes")
       .order("created_at", { ascending: false })
       .limit(limit);
 
@@ -376,12 +554,7 @@ async function loadGallery(limit = 40) {
         .from(BUCKET)
         .getPublicUrl(row.path);
 
-      addToGallery(
-        publicData.publicUrl,
-        row.caption ?? "",
-        !!row.flagged,
-        row.created_at
-      );
+      addToGallery(row, publicData.publicUrl);
     }
   } catch (err) {
     console.error("Error loading gallery:", err);
