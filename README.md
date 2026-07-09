@@ -30,6 +30,10 @@ Draw doodles, choose creative tools, submit your artwork, like gallery pieces, a
 <img src="https://img.shields.io/badge/Backend-Supabase-3ECF8E?style=for-the-badge&logo=supabase&logoColor=white" alt="Supabase" />
 <img src="https://img.shields.io/badge/Database-PostgreSQL-4169E1?style=for-the-badge&logo=postgresql&logoColor=white" alt="PostgreSQL" />
 
+![Dashboard](src/assets/s1.png)
+![Prompt](src/assets/s2.png)
+![Tools](src/assets/s3.png)
+
 </div>
 
 ---
